@@ -1,0 +1,137 @@
+@import "tailwindcss";
+@source "../";
+@theme {
+  --color-primary: #bfaaff;
+  --color-muted: #aab1c4;
+  --color-line: #2c3041;
+  --color-surface: #141722;
+}
+@layer base {
+  body {
+    color-scheme: dark;
+    background:
+      radial-gradient(ellipse at 75% 32%, #21193988, transparent 50%), #090b10;
+    color: #f5f6ff;
+    font-family: Arial, Helvetica, sans-serif;
+    min-height: 100svh;
+  }
+  button,
+  a {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid #81ecff;
+    outline-offset: 4px;
+  }
+  h1,
+  h2,
+  h3 {
+    overflow-wrap: anywhere;
+  }
+  h1 {
+    font-weight: 600;
+    letter-spacing: -0.055em;
+    line-height: 1.05;
+  }
+  h2 {
+    font-size: 1.4rem;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+  }
+  p {
+    color: var(--color-muted);
+    line-height: 1.6;
+  }
+  section {
+    padding-block: 2rem;
+  }
+  nav a {
+    padding-block: 1rem;
+    color: var(--color-muted);
+  }
+  nav a[aria-current] {
+    border-bottom: 2px solid var(--color-primary);
+    color: white;
+  }
+  dialog {
+    margin: auto;
+    width: min(92vw, 28rem);
+    border-radius: 1.5rem;
+    padding: 1.6rem;
+    background: var(--color-surface);
+    color: white;
+    border: 1px solid var(--color-line);
+  }
+  dialog::backdrop {
+    background: #03040ac9;
+    backdrop-filter: blur(6px);
+  }
+  input,
+  select {
+    display: block;
+    background: #0c0e15;
+    width: 100%;
+    padding: 0.75rem;
+    margin-top: 0.5rem;
+    border-radius: 0.7rem;
+    border: 1px solid #44495c;
+  }
+  [role="alert"] {
+    color: #ffabbb;
+  }
+}
+.hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: clamp(3rem, 7vw, 6rem);
+  position: relative;
+}
+.headline {
+  font-size: clamp(3rem, 7.5vw, 5.9rem);
+  margin: 1.25rem 0;
+}
+.headline span {
+  background: linear-gradient(105deg, #ccbbff, #a594fc 65%, #8ad9ff);
+  color: transparent;
+  background-clip: text;
+}
+.eyebrow {
+  font-size: 0.73rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-weight: bold;
+  color: var(--color-primary);
+}
+.orbit {
+  width: 44%;
+  filter: drop-shadow(0 0 15px #9f86ff50);
+}
+.panel {
+  display: block;
+  background: #131622aa;
+  border: 1px solid var(--color-line);
+  padding: 1.6rem;
+  border-radius: 1.25rem;
+}
+.panel h2,
+.panel p {
+  margin-block: 1rem;
+}
+@media (max-width: 740px) {
+  .orbit {
+    position: absolute;
+    width: 44%;
+    top: 1rem;
+    right: -1rem;
+    opacity: 0.22;
+  }
+  .headline {
+    font-size: clamp(2.6rem, 12vw, 5rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
