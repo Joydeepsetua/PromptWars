@@ -31,7 +31,7 @@ export default function Home() {
   }, []);
   const [id, section] = hash.slice(1).split("/");
   const active = items?.find((item) => item.id === id);
-  const privacy = section === "privacy";
+
   return (
     <div className="mx-auto max-w-6xl px-6 sm:px-10">
       <header className="flex h-20 items-center justify-between border-b border-line">
@@ -44,7 +44,7 @@ export default function Home() {
         </a>
         <span className="flex items-center gap-2 text-sm text-muted">
           <ShieldCheck className="text-teal-300" size={17} />
-          Local only
+          Local storage
         </span>
       </header>
       <main className="pb-14">
@@ -59,7 +59,7 @@ export default function Home() {
             Opening workspaces…
           </p>
         ) : active ? (
-          <WorkspaceView key={id} active={active} privacy={privacy} />
+          <WorkspaceView key={id} active={active} section={section} />
         ) : (
           <>
             <div className="hero">
