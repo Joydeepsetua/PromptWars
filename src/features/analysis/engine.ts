@@ -90,44 +90,38 @@ export function analyse(data: Dataset, demo: boolean) {
   const coverage = groups.filter((g) => g.length).length;
   const findings: Finding[] = [];
   const series: Series[] = [];
-  function add(
-    label: string,
-    unit: string,
-    include: (row: Entry) => boolean,
-    observed = include,
-  ) {
-    const points = groups.map((group, i) => {
-      const rows = group.filter(include);
-      return {
-        month: months[i],
-        rows: rows.length ? rows : group.filter(observed),
-        value: group.some(observed) ? total(rows, unit) : null,
-      };
-    });
+  function add(label: string, unit: string, buckets: Entry[][], evidence = buckets) {
+    const points = buckets.map((rows, i) => ({
+      month: months[i],
+      rows: rows.length ? rows : evidence[i],
+      value: evidence[i].length ? total(rows, unit) : null,
+    }));
     series.push({ label, unit, points });
     return points;
   }
-  const activity = add("All records", "count", () => true);
+  const activity = add("All records", "count", groups);
   const projects = dated.filter((row) => row.kind === "Project" && row.status);
   const done = projects.filter(completed);
   const durations = dated.filter(timed);
   if (projects.length)
-    add(
-      "Completed items",
-      "count",
-      completed,
-      (r) => r.kind === "Project" && !!r.status,
-    );
-  if (durations.length) add("Logged hours", "hours", timed);
-  const currencies = Array.from(
-    new Set(dated.filter((r) => r.amountMinor !== null).map((r) => r.currency)),
-  ).sort();
-  for (const code of currencies) {
-    const points = add(
-      "Net amount · " + code,
-      code,
-      (r) => r.currency === code && r.amountMinor !== null,
-    );
+    add("Completed items", "count", monthly(done), monthly(projects));
+  if (durations.length) add("Logged hours", "hours", monthly(durations));
+
+  // Each financial row belongs to one currency and one calendar month.
+  const byCurrency = new Map<string, Entry[][]>();
+  groups.forEach((group, month) => {
+    for (const row of group) {
+      if (row.amountMinor === null) continue;
+      let buckets = byCurrency.get(row.currency);
+      if (!buckets) {
+        buckets = months.map(() => []);
+        byCurrency.set(row.currency, buckets);
+      }
+      buckets[month].push(row);
+    }
+  });
+  for (const code of Array.from(byCurrency.keys()).sort()) {
+    const points = add("Net amount · " + code, code, byCurrency.get(code)!);
     const observed = points.filter((p) => p.value !== null);
     const first = observed[0],
       last = observed.at(-1)!;

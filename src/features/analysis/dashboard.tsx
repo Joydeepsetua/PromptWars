@@ -1,6 +1,6 @@
 import { navigate, WorkspaceLink } from "../workspace/navigation";
 import type { Workspace } from "../workspace/model";
-import { ReviewSpace } from "../planning/review";
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { liveQuery } from "dexie";
 import {
@@ -24,9 +24,15 @@ import {
   type Analysis,
   type Series,
 } from "./engine";
-import { Assistant } from "../assistant/assistant";
 import type { ChatInput } from "../assistant/model";
 import { Reflection } from "./reflection";
+
+const Assistant = dynamic(() => import("../assistant/assistant").then((m) => m.Assistant), {
+  loading: () => <p role="status">Opening chat…</p>,
+});
+const ReviewSpace = dynamic(() => import("../planning/review").then((m) => m.ReviewSpace), {
+  loading: () => <p role="status">Opening review…</p>,
+});
 
 export type Inspect = (title: string, rows: Entry[]) => void;
 function Evidence({
@@ -348,8 +354,9 @@ export function Results({
   data,
   workspace,
   section,
-}: View & { data: Dataset }) {
-  const [mode, setMode] = useState(false);
+  mode = false,
+  onModeChange,
+}: View & { data: Dataset; mode?: boolean; onModeChange?: (demo: boolean) => void }) {
   const hasReal = data.sources.some((s) => !s.demo),
     hasDemo = data.sources.some((s) => s.demo);
   const demo = hasDemo && (!hasReal || mode);
@@ -361,8 +368,8 @@ export function Results({
           {demo ? "Sample data" : "Your data"} · {analysis.names.size}{" "}
           {analysis.names.size === 1 ? "source" : "sources"}
         </span>
-        {hasDemo && hasReal && (
-          <Button variant="secondary" onClick={() => setMode(!demo)}>
+        {hasDemo && hasReal && onModeChange && (
+          <Button variant="secondary" onClick={() => onModeChange(!demo)}>
             View {demo ? "your" : "sample"} data
           </Button>
         )}
@@ -387,15 +394,16 @@ export function Results({
   );
 }
 export function Dashboard({ id, workspace, section }: View & { id: string }) {
+  const [mode, setMode] = useState(false);
   const [data, set] = useState<Dataset>();
   const [failed, fail] = useState(false);
   useEffect(() => {
-    const sub = liveQuery(() => imports.snapshot(id)).subscribe({
+    const sub = liveQuery(() => imports.snapshot(id, mode)).subscribe({
       next: set,
       error: () => fail(true),
     });
     return () => sub.unsubscribe();
-  }, [id]);
+  }, [id, mode]);
   if (failed)
     return (
       <p role="alert">Analysis unavailable. Reload to retry local storage.</p>
@@ -415,5 +423,16 @@ export function Dashboard({ id, workspace, section }: View & { id: string }) {
         </WorkspaceLink>
       </div>
     );
-  return <Results data={data} workspace={workspace} section={section} />;
+  return (
+    <Results
+      data={data}
+      workspace={workspace}
+      section={section}
+      mode={mode}
+      onModeChange={(next) => {
+        set(undefined);
+        setMode(next);
+      }}
+    />
+  );
 }

@@ -80,6 +80,14 @@
     color: #ffabbb;
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .hero-copy {
+    animation: hero-enter 300ms ease-out;
+  }
+}
+@keyframes hero-enter {
+  from { transform: translateY(10px); }
+}
 .hero {
   display: flex;
   align-items: center;

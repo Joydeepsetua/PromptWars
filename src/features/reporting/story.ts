@@ -32,19 +32,34 @@ export function snapshot(
   year: number,
   demo: boolean,
 ): Snapshot {
+  return buildStory(storyAnalysis(data, progress.workspaceId, progress.allowed, demo), progress, year);
+}
+
+export function storyAnalysis(
+  data: Dataset,
+  workspaceId: string,
+  allowed: string[],
+  demo: boolean,
+) {
+  const ids = new Set(allowed);
   const sources = data.sources.filter(
-    (s) =>
-      s.workspaceId === progress.workspaceId &&
-      s.demo === demo &&
-      progress.allowed.includes(s.id),
+    (s) => s.workspaceId === workspaceId && s.demo === demo && ids.has(s.id),
   );
-  const safe = data.entries.filter(
-    (r) =>
-      r.workspaceId === progress.workspaceId &&
-      r.kind !== "Expense" &&
-      r.amountMinor === null,
-  );
-  const a = analyse({ sources, entries: safe }, demo);
+  const entries = sources.length
+    ? data.entries.filter(
+        (r) => r.workspaceId === workspaceId && ids.has(r.sourceId) &&
+          r.kind !== "Expense" && r.amountMinor === null,
+      )
+    : [];
+  return analyse({ sources, entries }, demo);
+}
+
+export function buildStory(
+  a: ReturnType<typeof storyAnalysis>,
+  progress: Progress,
+  year: number,
+): Snapshot {
+  const { demo } = a;
   const pages: Chapter[] = [];
   const add = (key: keyof typeof chapters, headline: string, body: string) => {
     if (progress.sections.includes(key))

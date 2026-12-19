@@ -1,33 +1,65 @@
 # Yearly
 
-Your year. Understood.
+[Public GitHub repository](https://github.com/Joydeepsetua/PromptWars) · [Five-minute demo](docs/demo.md)
 
-## Development
+## Chosen vertical
 
-Use Node 22.13+ or 24 with npm. Run `npm install`, then `npm run dev`. Open http://localhost:3000. No credentials or database server are required. The predev and prebuild scripts copy installed parser assets into the local public directory.
+**Personal and team productivity, with a focus on annual reviews and planning.** Yearly helps people turn scattered project updates, time logs, spending records and reflections into a review they can check against the original entries. They can challenge an interpretation, turn findings into next-year goals and choose what to share.
 
-Run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build`. Install Chromium with `npx playwright install chromium` before `npm run e2e`.
+## Try it locally
+
+Use Node.js 22.13+ or 24 and npm.
+
+```sh
+git clone https://github.com/Joydeepsetua/PromptWars.git
+cd PromptWars
+npm ci
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000). Choose **Log in**, then **Fill both** and **Sign in**. The public demo credentials are `demo@yearly.app` and `Yearly2026`. The sample walkthrough works without a Gemini key or a database server. Development and production builds copy parser assets from the installed dependencies.
+
+## How it works
+
+1. Create a **Team** workspace for **2025**. Choose **Go to Import**, then **Try sample data**. Confirm the mapping and import 17 updates.
+2. Open **View overview**. Compare **All records** with **Completed items**. July has four updates and one completion. August has two updates and two completions. September has no observations. Select a bar to inspect the underlying rows.
+3. In **Ask Yearly**, ask “Which months had the most activity?” The browser calculates July from all dated rows. With Gemini configured, ask a follow-up, inspect its citations and challenge the interpretation if it misses context.
+4. In **Planner**, edit a goal and its milestones, accept it and save. In **Story**, select a source, review the chapters and approve the content before exporting HTML or PDF.
+
+## Approach and logic
+
+| Stage | Implementation |
+| --- | --- |
+| [Import](src/features/ingestion) | A browser worker parses files. Field mappings turn rows into dated or undated records. File hashes and row fingerprints identify duplicates before saving. |
+| [Storage](src/lib/storage/workspaces.ts) | Dexie transactions keep sources and records consistent in IndexedDB. Mixed workspaces load records for the selected dataset while retaining source metadata for switching. |
+| [Analysis](src/features/analysis/engine.ts) | Group dated rows by month. Count completed project updates, sum recorded durations and group signed amounts by currency. Each chart point retains its evidence. |
+| [Questions](src/features/assistant) | Calculate supported totals locally. For other questions, search mapped fields, let the user review the outgoing context and validate Gemini’s response format, citations and numerical evidence. |
+| [Planning](src/features/planning) and [reporting](src/features/reporting) | Turn findings into editable goals. Recalculate the story from approved sources when the selection changes. Reuse that analysis when editing the dedication or hiding chapters. |
+
+## Assumptions and limits
+
+- Each workspace covers one calendar year. Dates retain their written calendar day. Missing months are unknown. A recorded zero is distinct from a missing observation.
+- A completion is a status update. Repeated updates can refer to the same task and logged durations may overlap. Activity counts alone cannot measure productivity.
+- Spending answers use the signs in the file and may include refunds, income or transfers. Different currencies stay separate. No exchange rate is assumed.
+- Team mode supports a shared review on one browser profile. The demo login controls the interface only. It does not authenticate users or isolate their data. Use synthetic data on shared devices.
+- Gemini is optional. A valid citation does not prove that an interpretation is correct. Users review proposed revisions before accepting them.
+
+## Quality checks
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npx playwright install chromium
+npm run e2e
+```
+
+[GitHub Actions](.github/workflows/checks.yml) runs these checks on pushes and pull requests. Browser tests use desktop and mobile Chromium profiles. They mock Gemini for the challenge workflow. The separate live check below uses provider quota.
+
+The guest page loads workspace tools after sign-in. Chat and review features load on demand. The chart uses labelled keyboard buttons, presentations support arrow keys and the page respects reduced motion. For selectable report text, use HTML. PDF pages are images.
 
 The workspace recommends the Microsoft ESLint extension for VS Code. The same ESLint rules run in GitHub Actions through `npm run lint`. Warnings fail the check. Type-aware rules check promise handling and unsafe conversions, and JSX rules check labels and keyboard interaction. `npm run typecheck` checks the app and the test suite separately.
-
-## Development checklist
-
-- [x] Phase 1. Architecture approved with local persistence only.
-- [x] Phase 2. App shell, workspace form, local repository and privacy view implemented.
-- [ ] Phase 2 verification remaining. Desktop and mobile browser tests.
-- [ ] Phase 3. Import, mapping, preview, duplicate handling and local persistence implemented. Verify PapaParse, PDF.js and browser persistence before release.
-- [x] Phase 4 local analysis. Calculate monthly metrics and observed coverage, compare sources and show evidence.
-- [ ] Phase 4 verification. Run a live synthetic-data smoke test and check the deployed dashboard on mobile and desktop.
-- [x] Phase 5 implementation. Consent, monthly evidence, follow-up chat and accepted or rejected revisions.
-- [ ] Phase 5 verification. Exercise live answers and persistence in a browser.
-- [x] Phase 6. Editable goals and monthly milestones, optional Gemini recommendations, source-controlled annual story, presentation, PDF and HTML exports.
-- [x] Phase 7 local checks. Run type checking, linting, unit, component, API and export tests, and production compilation.
-- [ ] Phase 7 release checks. Run browser journeys and verify security controls, accessibility and performance on the deployment.
-- [ ] Phase 8. Publish the updated code and verify the deployed [demo](docs/demo.md).
-
-## Evaluation
-
-Prioritise code quality and problem alignment through domain contracts and observable user journeys. Check security and efficiency through local processing and bounded requests. Verify testing and accessibility with fixtures, keyboard checks and desktop and mobile Playwright runs.
 
 ## Data boundaries
 
@@ -45,7 +77,7 @@ Open a workspace and import the labelled project sample. Compare July and August
 
 The chart uses the dates written in imported data. Hours are sums of recorded durations and may overlap. Completion counts refer to status updates. Net amounts preserve signs, with a separate series for each currency. The dashboard recomputes from a consistent IndexedDB snapshot after imports or deletions.
 
-The official Google GenAI SDK is included in the dependencies. Set GEMINI_API_KEY in .env.local or in the Vercel project's server environment. GEMINI_MODEL is optional. Restart or redeploy after configuring the server. Never put keys in client variables. Configure provider budgets and edge rate limits before public use. The route has a per-instance request budget only.
+The official Google GenAI SDK is included in the dependencies. Set GEMINI_API_KEY in .env.local or in the Vercel project's server environment. GEMINI_MODEL is optional. Restart or redeploy after configuring the server. Never put keys in client variables. Configure provider budgets and edge rate limits before public use. The routes have a per-instance request budget only.
 
 Expand **Get an AI reflection** on Overview and select Review exact request before sending. Only the monthly counts are forwarded to Google. The server validates input, checks the returned month references and rejects digits in generated prose. Interpretation is a hypothesis and wording still requires human review. Dashboard interpretations remain in component memory unless included in a challenge. Use synthetic data to test the live service.
 
@@ -55,7 +87,9 @@ Run `npm run check:gemini` to send a synthetic question to the configured model.
 
 Select the **Ask Yearly** tab for dated or undated records. Pick a suggested question or write your own. Press Enter to send and Shift+Enter for a line break. Search uses mapped fields in the active dataset. Try a project name, a phrase from a PDF or “How much did I spend on travel in August?” Local results show matching records, signed totals by currency or logged minutes. These depend on the search terms and available fields.
 
-Before sending, review the exact request. The default context includes monthly counts and minutes, your question, any challenged interpretation, up to three recent exchanges and three accepted corrections. Check the excerpt option to include the local summary and up to six matching passages, which may contain sensitive information. No file binary, filename or local record ID is attached. Answers may repeat excerpts in later conversation history. For undated documents, select matching excerpts to provide evidence. Clicking a citation opens the original mapped record.
+Supported questions such as “How much did I spend on rent?” use exact category or description matches. Local answers show the supporting records and stay out of automatic Gemini history.
+
+For Gemini questions, review the exact request before sending. The default context includes monthly counts and minutes, your question, any challenged interpretation, up to three recent exchanges and three accepted corrections. Check the excerpt option to include the local summary and up to six matching passages, which may contain sensitive information. No file binary, filename or local record ID is attached. Answers may repeat excerpts in later conversation history. For undated documents, select matching excerpts to provide evidence. Clicking a citation opens the original mapped record.
 
 Use Challenge on a cited answer or Challenge interpretation on the dashboard. Pending proposals keep the original text and evidence references. Accepting a revision includes it as attributed context in later requests. Rejecting excludes it. Sample and personal conversations are separate. Changing the source set excludes older exchanges from new requests. Deleting a source deletes turns based on it. Clear conversation erases the local thread, including its corrections. Local deletion cannot recall data previously sent to Google.
 

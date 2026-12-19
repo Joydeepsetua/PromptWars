@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Dataset } from "../analysis/engine";
 import type { Progress } from "../planning/model";
-import { chapters, snapshot, type Snapshot } from "./story";
+import { buildStory, chapters, storyAnalysis, type Snapshot } from "./story";
 import { createFile, download } from "./export";
 function Slide({ report, index }: { report: Snapshot; index: number }) {
   const card = report.pages[index];
@@ -167,9 +167,13 @@ export function StoryView({
   demo: boolean;
   change: (value: Progress) => void;
 }) {
+  const analysis = useMemo(
+    () => storyAnalysis(data, progress.workspaceId, progress.allowed, demo),
+    [data, progress.workspaceId, progress.allowed, demo],
+  );
   const report = useMemo(
-    () => snapshot(data, progress, year, demo),
-    [data, progress, year, demo],
+    () => buildStory(analysis, progress, year),
+    [analysis, progress, year],
   );
   function toggle(field: "allowed" | "sections", id: string) {
     const values = progress[field];

@@ -47,11 +47,23 @@ export const repository = {
 };
 
 export const imports = {
-  snapshot(workspaceId: string) {
-    return db.transaction("r", db.sources, db.entries, async () => ({
-      sources: await db.sources.where({ workspaceId }).toArray(),
-      entries: await db.entries.where({ workspaceId }).toArray(),
-    }));
+  snapshot(workspaceId: string, preferDemo: boolean) {
+    return db.transaction("r", db.sources, db.entries, async () => {
+      const sources = await db.sources.where({ workspaceId }).toArray();
+      const mixed = sources.some((s) => s.demo) && sources.some((s) => !s.demo);
+      if (!mixed) {
+        const entries = await db.entries.where({ workspaceId }).toArray();
+        return { sources, entries };
+      }
+
+      // Keep both sets of source metadata for the switcher. Load only the
+      // selected records, in the same read transaction as their metadata.
+      const selected = sources.filter((s) => s.demo === preferDemo);
+      const batches = await Promise.all(
+        selected.map((s) => db.entries.where({ sourceId: s.id }).toArray()),
+      );
+      return { sources, entries: batches.flat() };
+    });
   },
   list(workspaceId: string) {
     return db.sources.where({ workspaceId }).reverse().sortBy("createdAt");
