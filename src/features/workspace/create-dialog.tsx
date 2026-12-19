@@ -27,14 +27,15 @@ export function CreateDialog({
           e.preventDefault();
           const form = e.currentTarget;
           const fields = new FormData(form);
-          if (!String(fields.get("name")).trim()) {
+          const name = fields.get("name");
+          if (typeof name !== "string" || !name.trim()) {
             setError("Enter a workspace name.");
             return;
           }
           setBusy(true);
           try {
             const item = createWorkspace({
-              name: fields.get("name"),
+              name,
               kind: fields.get("kind"),
               year: Number(fields.get("year")),
             });

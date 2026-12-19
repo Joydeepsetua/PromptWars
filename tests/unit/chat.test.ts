@@ -126,7 +126,15 @@ it("validates requests and provider results at the chat route", async () => {
     expect(await (await send(input)).json()).toEqual(result);
     const invalid = await send(input);
     expect(invalid.status).toBe(502);
-    expect(await invalid.json()).toEqual({ error: "unverified" });
+    expect(await invalid.json()).toEqual({ error: "unverified", reason: "format" });
+    for (const [reason, fields] of Object.entries({
+      number: { answer: "You logged 99999 minutes." },
+      citation: { references: [4] },
+      revision: { change: "" },
+    })) {
+      generateContent.mockResolvedValueOnce({ text: JSON.stringify({ ...result, ...fields }) });
+      expect(await (await send(input)).json()).toEqual({ error: "unverified", reason });
+    }
     generateContent.mockRejectedValueOnce({ status: 429 });
     expect((await send(input)).status).toBe(429);
     generateContent.mockRejectedValueOnce(new Error("private details"));

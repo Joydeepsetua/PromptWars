@@ -143,3 +143,22 @@ it("calculates signed totals per currency and excludes local answers from AI his
   }], "What patterns stand out?", null);
   expect(next.history).toEqual([]);
 });
+
+it("keeps search results separate when a new snapshot reuses row IDs", () => {
+  const oldData = dataset({ title: "Atlas" });
+  const newData = dataset({ title: "Boreal" });
+  expect(lookup(oldData, "Atlas").rows).toHaveLength(1);
+  expect(lookup(newData, "Atlas").rows).toHaveLength(0);
+  expect(lookup(newData, "Boreal").rows).toHaveLength(1);
+});
+it("totals exact categories, descriptions and months without fuzzy matches", () => {
+  const data = dataset(
+    { category: "Food", title: "Lunch", date: "2026-01-10", amountMinor: 1200, currency: "INR" },
+    { category: "Food", title: "Dinner", date: "2026-02-10", amountMinor: 2300, currency: "INR" },
+    { category: "Travel", title: "Food during trip", date: "2026-01-14", amountMinor: 4000, currency: "INR" },
+  );
+  expect(spendingAnswer(data, "How much did I spend on food?")?.result.answer).toMatch(/INR\s*35.00/);
+  expect(spendingAnswer(data, "How much did I spend on food in January?")?.recordIds).toEqual(["0"]);
+  expect(spendingAnswer(data, "How much did I pay for Dinner?")?.recordIds).toEqual(["1"]);
+  expect(spendingAnswer(data, "How much did I spend in Jan?")?.recordIds).toEqual(["0", "2"]);
+});

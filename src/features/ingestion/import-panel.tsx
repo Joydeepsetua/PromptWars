@@ -198,6 +198,8 @@ export function ImportPanel({ workspace }: { workspace: Workspace }) {
       ) : (
         <div
           className="my-5 rounded-2xl border border-dashed border-primary/60 bg-primary/5 p-6 text-center"
+          role="group"
+          aria-label="File import"
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();

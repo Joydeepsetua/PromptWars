@@ -51,6 +51,20 @@ function snippet(row: Entry, terms: string[]) {
     .slice(0, 700);
 }
 
+// Entries are immutable within a snapshot. Let old snapshots be collected
+// and avoid retaining a second full copy of large document text.
+const searchText = new WeakMap<Entry, string>();
+function searchableText(row: Entry) {
+  const cached = searchText.get(row);
+  if (cached !== undefined) return cached;
+  const body = [
+    row.title, row.notes, row.project, row.category,
+    row.status, row.kind, row.date, row.currency,
+  ].join(" ").toLowerCase();
+  if (body.length <= 1024) searchText.set(row, body);
+  return body;
+}
+
 export function lookup(
   a: Analysis,
   question: string,
@@ -108,18 +122,9 @@ export function lookup(
         )
       )
         continue;
-      const body = [
-        row.title,
-        row.notes,
-        row.project,
-        row.category,
-        row.status,
-        row.kind,
-        row.date,
-        row.currency,
-      ]
-        .join(" ")
-        .toLowerCase();
+      const body = terms.length || (!row.date && (selected.length || dates.length))
+        ? searchableText(row)
+        : "";
       if (
         !row.date &&
         selected.length &&
@@ -132,15 +137,16 @@ export function lookup(
         continue;
       if (!row.date && dates.length && !dates.some((d) => body.includes(d)))
         continue;
-      const matched = terms.filter((term) => body.includes(term));
+      let matched = 0;
+      for (const term of terms) if (body.includes(term)) matched++;
       const relevant =
-        matched.length > 0 ||
+        matched > 0 ||
         (!terms.length &&
           (!follow || prior.has(row.id) || selected.length > 0)) ||
         (follow && prior.has(row.id));
       if (!relevant) continue;
       const score =
-        matched.length * 10 +
+        matched * 10 +
         (follow && prior.has(row.id) ? 20 : 0) +
         (spending && row.amountMinor !== null ? 4 : 0) +
         (time && row.minutes !== null ? 4 : 0) +
@@ -212,22 +218,40 @@ function netAmounts(rows: Entry[]) {
 export const spendingPrompt = "How much did I spend?";
 
 export function spendingAnswer(data: Analysis, question: string) {
-  if (!/^(?:how much did i spend(?: in total)?|total (?:expenses|spending))[?.!]?$/i.test(question))
-    return null;
+  const normalized = question.trim().toLowerCase().replace(/[?.!]$/, "").replace(/\s+/g, " ");
+  const match = /^(?:how much did i (?:spend|pay)|total (?:expenses|spending)|how much have i spent)(?: in total)?(?: (?:on|for|in) (.+))?$/.exec(normalized);
+  if (!match) return null;
 
-  // Use the whole dataset, independent of previous search results or excerpts.
-  const rows = data.entries.filter((row) => row.amountMinor !== null);
+  // Only exact categories, descriptions and calendar months are safe to total.
+  const filter = match[1] ?? "";
+  const parts = filter.split(" in ");
+  const token = parts.at(-1);
+  const month = fullMonths.findIndex((name) => token === name || token === name.slice(0, 3));
+  const label = month < 0 ? filter : parts.slice(0, -1).join(" in ");
+  const inScope = data.entries.filter((row) =>
+    row.amountMinor !== null &&
+    (month < 0 || (row.date && Number(row.date.slice(5, 7)) === month + 1)),
+  );
+  const categories = label ? inScope.filter((row) => row.category.trim().toLowerCase() === label) : [];
+  const rows = !label ? inScope : categories.length ? categories :
+    inScope.filter((row) => row.title.trim().toLowerCase() === label);
+  if (label && !rows.length) return null;
+  const scope = [
+    categories.length ? "Category: " + categories[0].category : label ? "Description: " + rows[0].title : "",
+    month >= 0 ? months[month] : "",
+  ].filter(Boolean).join(" · ");
   const totals = netAmounts(rows);
   return {
     recordIds: rows.map((row) => row.id),
     result: {
       answer: rows.length
-        ? "Net amount across " + rows.length +
+        ? (scope ? scope + "\n" : "") + "Net amount across " + rows.length +
           (rows.length === 1 ? " record" : " records") + ": " + totals.join(" · ")
+        : month >= 0 ? "No dated amounts were found for " + months[month] + "."
         : "I couldn’t find any imported amounts. Check the amount and currency mappings.",
       months: [],
       insufficient: !rows.length,
-      limitation: "Includes all imported amounts with their original signs, including any refunds, income or transfers. Currencies are shown separately.",
+      limitation: "Includes matching amounts with their original signs, including any refunds, income or transfers. Currencies are shown separately.",
       change: "",
     },
   };

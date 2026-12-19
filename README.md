@@ -8,6 +8,8 @@ Use Node 22.13+ or 24 with npm. Run `npm install`, then `npm run dev`. Open http
 
 Run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build`. Install Chromium with `npx playwright install chromium` before `npm run e2e`.
 
+The workspace recommends the Microsoft ESLint extension for VS Code. The same ESLint rules run in GitHub Actions through `npm run lint`. Warnings fail the check. Type-aware rules check promise handling and unsafe conversions, and JSX rules check labels and keyboard interaction. `npm run typecheck` checks the app and the test suite separately.
+
 ## Development checklist
 
 - [x] Phase 1. Architecture approved with local persistence only.

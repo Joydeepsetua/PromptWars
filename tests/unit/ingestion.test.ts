@@ -44,3 +44,16 @@ it("parses quoted delimiters, escaped quotes and multiline content", () => {
   expect(grid.rows).toEqual([["2025-04-01", 'Read "This";\nagain']]);
   expect(() => delimited('Date,Name\n2025,"open')).toThrow();
 });
+
+it("preserves currency precision across repeated and invalid codes", () => {
+  const grid = {
+    headers: ["Amount", "Currency"],
+    rows: [
+      ["10", "JPY"], ["1.234", "KWD"], ["10.50", "INR"],
+      ["12.1", "JPY"], ["5", "BAD"], ["5", "JPY"],
+    ],
+  };
+  const { records, issues } = normalize(grid, suggest(grid.headers, "costs.csv"), 2026);
+  expect(records.map((row) => row.amountMinor)).toEqual([10, 1234, 1050, 5]);
+  expect(issues).toHaveLength(2);
+});

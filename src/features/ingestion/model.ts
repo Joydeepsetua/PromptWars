@@ -146,18 +146,20 @@ function parseDate(value: string, order: Settings["order"]) {
     throw Error("Invalid date");
   return date;
 }
+const currencyCodes = new Set(Intl.supportedValuesOf("currency"));
+const currencyDigits = new Map<string, number>();
+
 function money(raw: string, currency: string) {
   if (!raw) return null;
-  if (
-    !/^[A-Z]{3}$/.test(currency) ||
-    !Intl.supportedValuesOf("currency").includes(currency)
-  )
-    throw Error("Choose a currency code");
-  const digits =
-    new Intl.NumberFormat("en", {
+  let digits = currencyDigits.get(currency);
+  if (digits === undefined) {
+    if (!currencyCodes.has(currency)) throw Error("Choose a currency code");
+    digits = new Intl.NumberFormat("en", {
       style: "currency",
       currency,
     }).resolvedOptions().maximumFractionDigits ?? 2;
+    currencyDigits.set(currency, digits);
+  }
   const number = raw.replace(/^[₹$€£]\s*/, "");
   if (!/^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(number))
     throw Error("Check amount format");

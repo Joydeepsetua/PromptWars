@@ -90,6 +90,12 @@ const reply = z
   })
   .strict();
 export type Reply = z.infer<typeof reply>;
+export class EvidenceError extends Error {
+  constructor(readonly reason: "citation" | "revision" | "number") {
+    super(reason);
+  }
+}
+
 export function checkReply(input: ChatInput, value: unknown) {
   const result = reply.parse(value);
   if (
@@ -102,13 +108,13 @@ export function checkReply(input: ChatInput, value: unknown) {
     (input.challenge?.fromRecords && !result.references?.length) ||
     result.months.some((m) => !input.observations.some((o) => o.month === m))
   )
-    throw Error("Missing or unknown citation");
+    throw new EvidenceError("citation");
   if (
     input.challenge &&
     (!result.change ||
       input.challenge.months.some((m) => !result.months.includes(m)))
   )
-    throw Error("Missing revision evidence");
+    throw new EvidenceError("revision");
   // Check numerals against the cited evidence, not the full request or the user’s question.
   const numbers = (text: string) =>
     (text.replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g) ?? []).map(
@@ -132,7 +138,7 @@ export function checkReply(input: ChatInput, value: unknown) {
     !result.insufficient &&
     numbers(result.answer).some((n) => !allowed.has(n))
   )
-    throw Error("Unsupported number");
+    throw new EvidenceError("number");
   return result;
 }
 export type Decision = "pending" | "accepted" | "rejected";

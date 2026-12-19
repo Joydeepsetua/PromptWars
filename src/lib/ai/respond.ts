@@ -1,6 +1,10 @@
 import { client, type Client } from "./gemini";
 import type { ZodType } from "zod";
-export class UnverifiedReply extends Error {}
+export class UnverifiedReply extends Error {
+  constructor(readonly reason: "citation" | "revision" | "number" | "format") {
+    super(reason);
+  }
+}
 
 const headers = { "Cache-Control": "no-store" };
 const reject = (status: number) =>
@@ -62,7 +66,7 @@ export async function respond<T>(
     );
   } catch (error) {
     if (error instanceof UnverifiedReply)
-      return Response.json({ error: "unverified" }, { status: 502, headers });
+      return Response.json({ error: "unverified", reason: error.reason }, { status: 502, headers });
     if (error instanceof Error && error.name === "TimeoutError")
       return reject(504);
     if (error && typeof error === "object" && "status" in error) {

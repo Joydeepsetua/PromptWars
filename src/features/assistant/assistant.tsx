@@ -32,8 +32,15 @@ async function requestError(response: Response) {
       return "Gemini took too long to reply. Try again.";
     case 502: {
       const body = await response.json().catch(() => null);
-      if (body?.error === "unverified")
-        return "The reply didn’t pass the evidence or format checks. Try asking about one month or one specific record.";
+      if (body?.error === "unverified") {
+        if (body.reason === "number")
+          return "Gemini used a number that its cited records don’t support. Check the totals in Preview.";
+        if (body.reason === "citation")
+          return "Gemini omitted a source or cited unavailable evidence. For record details, review the matches and choose whether to share them.";
+        if (body.reason === "revision")
+          return "The revision didn’t explain the change or cite all original months. Try the correction again.";
+        return "Gemini returned an incomplete or invalid reply. Please retry.";
+      }
     }
   }
   return "The server couldn’t get a reply from Gemini. Try again later.";
@@ -84,7 +91,19 @@ export function Assistant({
     if (!busy) field.current?.focus({ preventScroll: true });
   }, [target, loaded, busy]);
   const [include, allow] = useState(false);
+  const context = useMemo(
+    () => buildInput(analysis, turns ?? [], "", target),
+    [analysis, turns, target],
+  );
+  const question = text.trim();
+  const spending = useMemo(
+    () => target ? null : spendingAnswer(analysis, question),
+    [analysis, question, target],
+  );
+  const calculated = spending?.result ?? activityAnswer({ ...context, question });
+  const needsSearch = !calculated && !!question;
   const local = useMemo(() => {
+    if (!needsSearch) return { rows: [], excerpts: [], summary: "" };
     const previous = turns?.filter(
       (t) =>
         t.decision !== "pending" &&
@@ -97,22 +116,14 @@ export function Assistant({
       : undefined;
     return lookup(
       analysis,
-      text,
+      question,
       original?.recordIds ?? previous?.at(-1)?.recordIds,
       original?.recordIds,
     );
-  }, [analysis, text, turns, target]);
-  const input = useMemo(() => {
-    const prepared = buildInput(analysis, turns ?? [], text, target);
-    if (include && local.excerpts.length)
-      prepared.matches = { summary: local.summary, excerpts: local.excerpts };
-    return prepared;
-  }, [analysis, turns, text, target, include, local]);
-  const spending = useMemo(
-    () => target ? null : spendingAnswer(analysis, text.trim()),
-    [analysis, text, target],
-  );
-  const calculated = spending?.result ?? activityAnswer(input);
+  }, [analysis, question, turns, target, needsSearch]);
+  const input: ChatInput = { ...context, question };
+  if (include && local.excerpts.length)
+    input.matches = { summary: local.summary, excerpts: local.excerpts };
   const needsRecords = !!target?.fromRecords || !analysis.coverage;
   const evidenceById = useMemo(
     () => new Map(analysis.entries.map((row) => [row.id, row])),
