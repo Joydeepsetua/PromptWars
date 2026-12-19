@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { grounded, type ReflectionResult } from "@/lib/ai/contracts";
 import { completed, months, type Analysis } from "./engine";
@@ -66,9 +66,7 @@ export function Reflection({
     }
   }
   return (
-    <div className="panel min-w-0 self-start">
-      <Sparkles className="text-primary" />
-      <h2>Explore an interpretation</h2>
+    <div className="min-w-0 text-sm">
       {result ? (
         <>
           <span className="eyebrow">AI hypothesis · Unconfirmed</span>

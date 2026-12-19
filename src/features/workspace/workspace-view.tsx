@@ -1,9 +1,11 @@
 import { useState, useRef } from "react";
-import { ArrowLeft, LockKeyhole } from "lucide-react";
+import { ArrowLeft, LockKeyhole, MessageCircle } from "lucide-react";
 import { Dashboard } from "../analysis/dashboard";
 import { ImportPanel } from "../ingestion/import-panel";
 import { Button } from "@/components/ui/button";
 import { repository } from "@/lib/storage/workspaces";
+import { navigate, WorkspaceLink } from "./navigation";
+import { sections, type Section } from "./sections";
 import type { Workspace } from "./model";
 export function WorkspaceView({
   active,
@@ -14,44 +16,45 @@ export function WorkspaceView({
 }) {
   const id = active.id;
   const privacy = section === "privacy";
-  const review = section === "planner" || section === "story";
-  const links = [
-    ["", "Overview"],
-    ["import", "Import"],
-    ["planner", "Planner"],
-    ["story", "Story"],
-    ["privacy", "Privacy & settings"],
-  ];
+  const importing = section === "import";
+  const links = Object.keys(sections) as Section[];
   const remove = useRef<HTMLDialogElement>(null);
   const [deleteError, setDeleteError] = useState(false);
   return (
     <section key={id}>
-      <a className="inline-flex items-center gap-2 text-sm text-muted" href="#">
+      <WorkspaceLink
+        className="inline-flex items-center gap-2 text-sm text-muted"
+        section={null}
+      >
         <ArrowLeft size={16} />
         All workspaces
-      </a>
-      <p className="eyebrow mt-10">
+      </WorkspaceLink>
+      <p className="eyebrow mt-5">
         {active.kind} · {active.year}
       </p>
-      <h1 className="my-5 text-5xl">{active.name}</h1>
+      <h1 className="my-3 text-3xl sm:text-4xl">{active.name}</h1>
       <nav
         aria-label="Workspace"
-        className="flex flex-wrap gap-x-6 border-b border-line"
+        className="flex flex-wrap gap-x-4 sm:gap-x-7 border-b border-line text-sm font-medium"
       >
-        {links.map(([path, label]) => (
-          <a
+        {links.map((path) => (
+          <WorkspaceLink
+            className="inline-flex items-center gap-1.5"
             key={path}
-            aria-current={(section ?? "") === path ? "page" : undefined}
-            href={"#" + id + (path ? "/" + path : "")}
+            aria-current={(section ?? "overview") === path ? "page" : undefined}
+            section={path}
           >
-            {label}
-          </a>
+            {path === "chat" && (
+              <MessageCircle size={16} className="text-primary" aria-hidden />
+            )}
+            {sections[path]}
+          </WorkspaceLink>
         ))}
       </nav>
-      {!privacy && section !== "import" && (
+      {!privacy && !importing && (
         <Dashboard id={id} workspace={active} section={section} />
       )}
-      {!review && (
+      {(privacy || importing) && (
         <div className="panel mt-8" id="import-area">
           {privacy ? (
             <>
@@ -90,7 +93,7 @@ export function WorkspaceView({
                     onClick={async () => {
                       try {
                         await repository.remove(id);
-                        location.hash = "";
+                        navigate(null, null, true);
                       } catch {
                         setDeleteError(true);
                       }

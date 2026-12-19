@@ -31,6 +31,11 @@ it("compares volume and completions, reveals evidence, and sends counts only on 
   HTMLDialogElement.prototype.showModal = modal;
   try {
     render(<Results data={{ sources: [source], entries }} />);
+    const measure = screen.getByLabelText(
+      "Timeline measure",
+    ) as HTMLSelectElement;
+    expect(measure.selectedOptions[0].textContent).toBe("Completed items");
+    fireEvent.change(measure, { target: { value: "0" } });
     expect(screen.getByLabelText("Jul · 4")).toBeTruthy();
     expect(
       screen.getByLabelText("Sep · No data").hasAttribute("disabled"),
@@ -43,6 +48,11 @@ it("compares volume and completions, reveals evidence, and sends counts only on 
     expect(modal).toHaveBeenCalled();
     expect(screen.getByText(/private.json.*2025-08-09/)).toBeTruthy();
     expect(request).not.toHaveBeenCalled();
+    expect(screen.getByText("Open chat").getAttribute("href")).toBe("/chat");
+    const more = screen.getByRole("button", { name: /See all .* highlights/ });
+    fireEvent.click(more);
+    expect(screen.getByText("Show fewer")).toBeTruthy();
+    fireEvent.click(screen.getByText("Get an AI reflection"));
     fireEvent.click(screen.getByText("Send counts to Gemini"));
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(request.mock.calls[0][1].body).not.toMatch(

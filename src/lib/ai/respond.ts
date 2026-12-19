@@ -1,5 +1,7 @@
 import { client, type Client } from "./gemini";
 import type { ZodType } from "zod";
+export class UnverifiedReply extends Error {}
+
 const headers = { "Cache-Control": "no-store" };
 const reject = (status: number) =>
   Response.json({ error: "Analysis unavailable" }, { status, headers });
@@ -58,7 +60,15 @@ export async function respond<T>(
       await generate(client(process.env.GEMINI_API_KEY), input.data),
       { headers },
     );
-  } catch {
+  } catch (error) {
+    if (error instanceof UnverifiedReply)
+      return Response.json({ error: "unverified" }, { status: 502, headers });
+    if (error instanceof Error && error.name === "TimeoutError")
+      return reject(504);
+    if (error && typeof error === "object" && "status" in error) {
+      if (error.status === 429) return reject(429);
+      if ([401, 403, 404].includes(Number(error.status))) return reject(503);
+    }
     return reject(502);
   }
 }

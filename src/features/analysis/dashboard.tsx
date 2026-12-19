@@ -1,14 +1,24 @@
+import { navigate, WorkspaceLink } from "../workspace/navigation";
 import type { Workspace } from "../workspace/model";
 import { ReviewSpace } from "../planning/review";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { liveQuery } from "dexie";
-import { ArrowUpRight, BarChart3 } from "lucide-react";
+import {
+  ArrowUpRight,
+  BarChart3,
+  FileText,
+  CalendarDays,
+  CircleCheck,
+  Clock3,
+  Sparkles,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { imports } from "@/lib/storage/workspaces";
 import type { Entry } from "../ingestion/model";
 import { Rows } from "../ingestion/review";
 import {
   analyse,
+  defaultTimelineIndex,
   display,
   type Dataset,
   type Analysis,
@@ -84,22 +94,24 @@ function Evidence({
   );
 }
 function Timeline({ series, inspect }: { series: Series[]; inspect: Inspect }) {
-  const [index, select] = useState(0);
-  const { label, unit, points } = series[index] ?? series[0];
+  const [choice, select] = useState<string>();
+  const chosen = series.findIndex((item) => item.label === choice);
+  const index = chosen < 0 ? defaultTimelineIndex(series) : chosen;
+  const { label, unit, points } = series[index];
   const values = points.map((p) => p.value ?? 0);
   const low = Math.min(...values, 0),
     high = Math.max(...values, 0);
   const scale = 140 / (high - low || 1);
   const zero = 10 + high * scale;
   return (
-    <div className="panel overflow-hidden">
+    <div className="panel overview-timeline min-w-0 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2>Monthly timeline</h2>
         <select
           aria-label="Timeline measure"
-          className="w-auto max-w-full"
+          className="w-auto max-w-full text-sm py-2 mt-0"
           value={index}
-          onChange={(e) => select(+e.target.value)}
+          onChange={(e) => select(series[Number(e.target.value)].label)}
         >
           {series.map((s, i) => (
             <option key={s.label} value={i}>
@@ -129,7 +141,7 @@ function Timeline({ series, inspect }: { series: Series[]; inspect: Inspect }) {
                 </span>
                 <svg
                   viewBox="0 0 40 160"
-                  className="w-full h-44"
+                  className="w-full h-32"
                   aria-hidden="true"
                   preserveAspectRatio="none"
                 >
@@ -158,119 +170,177 @@ function Timeline({ series, inspect }: { series: Series[]; inspect: Inspect }) {
           })}
         </div>
       </div>
-      <p className="text-sm">
-        Select a month for exact values and evidence. A dash means no usable
-        observations.{" "}
+      <p className="text-xs">
+        Select a month to see records. A dash means no data.{" "}
         {unit === "hours"
-          ? "Durations may overlap."
+          ? "Times may overlap."
           : unit === "count"
-            ? "Counts reflect imported rows, including repeated updates."
-            : "Signed amounts include any credits or refunds."}
+            ? ""
+            : "Amounts include credits and refunds."}
       </p>
     </div>
   );
 }
-function Overview({ analysis: a }: { analysis: Analysis }) {
+function Highlights({
+  analysis,
+  inspect,
+}: {
+  analysis: Analysis;
+  inspect: Inspect;
+}) {
+  const [expanded, expand] = useState(false);
+  const { findings } = analysis;
+  return (
+    <div className="panel min-w-0">
+      <h2>Highlights</h2>
+      {!findings.length && (
+        <p>There isn’t enough comparable data to identify patterns yet.</p>
+      )}
+      {(expanded ? findings : findings.slice(0, 3)).map((f) => (
+        <button
+          key={f.id}
+          onClick={() => inspect(f.title, f.rows)}
+          className="block text-left border-t border-line w-full py-4 hover:text-primary"
+        >
+          <ArrowUpRight
+            size={17}
+            className="float-right ml-2 text-primary"
+            aria-hidden
+          />
+          <strong className="block break-words">{f.title}</strong>
+          <span className="block text-sm mt-1 text-muted">{f.limit}</span>
+        </button>
+      ))}
+      {findings.length > 3 && (
+        <Button
+          variant="secondary"
+          aria-expanded={expanded}
+          onClick={() => expand(!expanded)}
+        >
+          {expanded
+            ? "Show fewer"
+            : "See all " + findings.length + " highlights"}
+        </Button>
+      )}
+    </div>
+  );
+}
+function Overview({
+  analysis: a,
+  chat,
+}: {
+  analysis: Analysis;
+  chat: boolean;
+}) {
   const [evidence, open] = useState<{ title: string; rows: Entry[] }>();
-  const [showChat, toggle] = useState(false);
   const [target, setTarget] = useState<ChatInput["challenge"]>(null);
   const inspect: Inspect = (title, rows) => open({ title, rows });
-  const cards: [string, string, Entry[]][] = [
-    ["Dated records", String(a.dated.length), a.dated],
-    ["Months observed", a.coverage + " / 12", a.dated],
-    [
-      "Completed items",
-      a.projects.length ? String(a.done.length) : "Unavailable",
-      a.done.length ? a.done : a.projects,
-    ],
-    [
-      "Logged hours",
-      a.durations.length && a.hours !== null
-        ? display(a.hours, "hours")
-        : "Unavailable",
-      a.durations,
-    ],
+  const [wasChat, setWasChat] = useState(chat);
+  if (wasChat !== chat) {
+    setWasChat(chat);
+    if (!chat) setTarget(null);
+  }
+  const cards = [
+    {
+      label: "Records",
+      value: a.entries.length,
+      rows: a.entries,
+      icon: FileText,
+    },
+    {
+      label: "Months covered",
+      value: a.coverage + " / 12",
+      rows: a.dated,
+      icon: CalendarDays,
+    },
+    {
+      label: "Completed items",
+      value: a.done.length,
+      rows: a.done.length ? a.done : a.projects,
+      icon: CircleCheck,
+    },
+    {
+      label: "Logged time",
+      value: a.hours === null ? "—" : display(a.hours, "hours"),
+      rows: a.durations,
+      icon: Clock3,
+    },
   ];
   return (
-    <div className="grid min-w-0 gap-5">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {cards.map(([label, value, rows]) => (
-          <button
-            key={label}
-            disabled={!rows.length}
-            className="text-left bg-surface rounded-2xl border border-line p-4 enabled:hover:border-primary disabled:cursor-default"
-            onClick={() => inspect(label, rows)}
-          >
-            <span className="text-sm text-muted">{label}</span>
-            <span className="block font-semibold mt-3 text-lg sm:text-2xl tabular-nums break-words">
-              {value}
-            </span>
-          </button>
-        ))}
-      </div>
-      {a.coverage ? (
-        <Timeline series={a.series} inspect={inspect} />
-      ) : (
-        <p>No usable dates. Reimport with a mapped date to see a timeline.</p>
-      )}
-      {!a.series.some((s) => s.label.startsWith("Net amount")) && (
-        <p className="text-sm">
-          Spending trends unavailable · No dated amounts with currency.
-        </p>
-      )}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="panel min-w-0">
-          <h2>What the records show</h2>
-          {a.findings.length === 0 && (
-            <p>There is too little comparable information for a pattern yet.</p>
-          )}
-          {a.findings.map((f) => (
-            <button
-              key={f.id}
-              onClick={() => inspect(f.title, f.rows)}
-              className="block text-left border-t border-line w-full py-5 hover:text-primary"
-            >
-              <ArrowUpRight size={18} className="float-right" />
-              <span className="eyebrow">Measured · {f.strength}</span>
-              <strong className="block my-2 break-words">{f.title}</strong>
-              <span className="text-sm text-muted">{f.limit}</span>
-            </button>
-          ))}
-        </div>
-        <div className="min-w-0">
-          {a.coverage > 0 && (
-            <Button
-              className="w-full mb-4"
-              onClick={() => {
-                toggle(!showChat);
-                setTarget(null);
-              }}
-            >
-              {showChat ? "Close assistant" : "Ask Yearly"}
-            </Button>
-          )}
-          <Reflection
-            analysis={a}
-            inspect={inspect}
-            challenge={(value) => {
-              toggle(true);
-              setTarget(value);
-            }}
-          />
-        </div>
-      </div>
-      {showChat && (
+    <>
+      {chat ? (
         <Assistant
           analysis={a}
           inspect={inspect}
           target={target}
           onTarget={setTarget}
         />
+      ) : (
+        <div className="grid min-w-0 gap-5">
+          <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(145px,1fr))] gap-3">
+            {cards
+              .filter((c) => c.rows.length)
+              .map(({ label, value, rows, icon: Icon }) => (
+                <button
+                  key={label}
+                  onClick={() => inspect(label, rows)}
+                  className="text-left bg-surface rounded-2xl border border-line p-4 hover:border-primary"
+                >
+                  <span className="flex items-center gap-2 text-sm text-muted">
+                    <Icon size={16} className="text-primary" aria-hidden />
+                    {label}
+                  </span>
+                  <span className="block mt-2 font-semibold text-2xl tabular-nums">
+                    {value}
+                  </span>
+                </button>
+              ))}
+          </div>
+          {a.coverage ? (
+            <Timeline series={a.series} inspect={inspect} />
+          ) : (
+            <p>
+              These records have no dates. Ask Yearly can still search their
+              text.
+            </p>
+          )}
+          <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr] items-start">
+            <Highlights analysis={a} inspect={inspect} />
+            <div className="panel min-w-0 bg-linear-to-br from-violet-400/10 to-transparent">
+              <Sparkles className="text-primary" aria-hidden />
+              <h2>Explore your year</h2>
+              <p>
+                Ask a question about your records or follow up on a highlight.
+              </p>
+              <WorkspaceLink
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-3 font-semibold text-sm text-[#19132e] hover:bg-violet-200"
+                section="chat"
+              >
+                Open chat <ArrowUpRight size={16} />
+              </WorkspaceLink>
+              {a.coverage >= 2 && (
+                <details className="border-t border-line mt-5 pt-4">
+                  <summary className="text-primary text-sm">
+                    Get an AI reflection
+                  </summary>
+                  <Reflection
+                    analysis={a}
+                    inspect={inspect}
+                    challenge={(value) => {
+                      setTarget(value);
+                      navigate("chat");
+                    }}
+                  />
+                </details>
+              )}
+            </div>
+          </div>
+        </div>
       )}
       {evidence && (
         <Evidence {...evidence} names={a.names} close={() => open(undefined)} />
       )}
-    </div>
+    </>
   );
 }
 type View = { workspace?: Workspace; section?: string };
@@ -285,11 +355,11 @@ export function Results({
   const demo = hasDemo && (!hasReal || mode);
   const analysis = useMemo(() => analyse(data, demo), [data, demo]);
   return (
-    <div className="my-7">
+    <div className="my-5">
       <div className="flex flex-wrap gap-4 justify-between items-center mb-5">
         <span className="eyebrow">
-          {demo ? "Sample data" : "Your data"} · {analysis.names.size} sources ·{" "}
-          {analysis.entries.length} records
+          {demo ? "Sample data" : "Your data"} · {analysis.names.size}{" "}
+          {analysis.names.size === 1 ? "source" : "sources"}
         </span>
         {hasDemo && hasReal && (
           <Button variant="secondary" onClick={() => setMode(!demo)}>
@@ -310,6 +380,7 @@ export function Results({
         <Overview
           key={Array.from(analysis.names.keys()).join(",")}
           analysis={analysis}
+          chat={section === "chat"}
         />
       )}
     </div>
@@ -332,11 +403,16 @@ export function Dashboard({ id, workspace, section }: View & { id: string }) {
   if (!data) return <p role="status">Calculating your year…</p>;
   if (!data.entries.length)
     return (
-      <div className="mt-6 flex items-center gap-3 text-muted">
-        <BarChart3 />
-        <a className="text-primary underline" href={"#" + id + "/import"}>
-          Import records to unlock this workspace.
-        </a>
+      <div className="panel mt-6 text-center">
+        <BarChart3 className="mx-auto text-primary" aria-hidden />
+        <h2>Start your year in review</h2>
+        <p>Add a file or try the sample data to explore your workspace.</p>
+        <WorkspaceLink
+          className="inline-block rounded-xl bg-primary text-[#19132e] font-semibold px-5 py-3 text-sm"
+          section="import"
+        >
+          Go to Import
+        </WorkspaceLink>
       </div>
     );
   return <Results data={data} workspace={workspace} section={section} />;

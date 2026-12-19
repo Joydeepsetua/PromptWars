@@ -1,16 +1,24 @@
 import { test, expect } from "@playwright/test";
 test("create, revisit and delete a team workspace", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("main").getByRole("button", { name: "Log in" }).click();
+  await page.getByRole("button", { name: "Fill both" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("button", { name: "New workspace" }).click();
   await page.getByLabel("Workspace name").fill("Studio");
   await page.getByLabel("Review for").selectOption("Team");
   await page.getByLabel("Year", { exact: true }).fill("2025");
   await page.getByRole("button", { name: "Create workspace" }).click();
   await expect(page.getByText("Team · 2025")).toBeVisible();
+  await expect(page).toHaveURL(/\/overview$/);
+  await page.getByRole("link", { name: "Ask Yearly" }).click();
+  await expect(page).toHaveURL(/\/chat$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/overview$/);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Studio" })).toBeVisible();
   await page.getByText("All workspaces").click();
-  await page.getByRole("link", { name: /Studio/ }).click();
+  await page.getByRole("button", { name: /Studio/ }).click();
   await page.getByText("Privacy & settings").click();
   await page.getByText("Delete workspace", { exact: true }).click();
   await page.getByRole("button", { name: "Confirm deletion" }).click();

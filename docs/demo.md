@@ -2,8 +2,8 @@
 
 Allow five minutes. Start in a new local workspace. Use the labelled sample throughout. No personal files or live credentials should be shown.
 
-1. Create a 2025 team review and choose **Try sample data**. Confirm the mapping and import 17 valid project updates. Eleven months contain observations. September is unknown.
-2. Select July in **All records** to inspect four updates. Switch to **Completed items**. July has one completion and August has two despite having fewer updates. Explain why volume alone cannot establish productivity.
+1. Create a 2025 team review and choose **Go to Import** followed by **Try sample data**. Confirm the mapping and import 17 valid project updates. Eleven months contain observations. September is unknown.
+2. Choose **View overview** and select July in **All records** to inspect four updates. Switch to **Completed items**. July has one completion and August has two despite having fewer updates. Explain why volume alone cannot establish productivity.
 3. Open **Ask Yearly**. Review the outgoing request and ask “What changed between July and August?” Open a cited month and challenge the reading with “August was when our team opened the garden.” Inspect the proposed correction and decide whether to accept it. The original imported records remain visible. If Gemini is offline, use the measured comparisons and skip live interpretation. Do not present a simulated answer.
 4. Open **Planner**. Inspect the blockers behind the first goal. Choose a realistic follow-up target and check monthly actions. Accept the goal and save the plan. If available, compare a Gemini proposal after checking the exact outgoing data.
 5. Open **Story**. Select the sample source, hide a chapter and inspect the public text. Save settings. Use Present and the arrow keys. Approve the reviewed content and choose PDF or HTML. Show that the report has no filenames, individual entries or private conversation history.

@@ -1,4 +1,10 @@
 const months = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split(" ");
+
+function orbitOffset(i: number) {
+  // Round away tiny differences in Math.sin between Node and browsers.
+  return Number((25 * Math.sin((i * Math.PI) / 12)).toFixed(3));
+}
+
 export function Orbit() {
   return (
     <svg aria-hidden="true" viewBox="-230 -230 460 460" className="orbit">
@@ -34,7 +40,7 @@ export function Orbit() {
           key={i}
           rx="164"
           ry="68"
-          transform={`rotate(${i * 2.5}) translate(${25 * Math.sin((i * Math.PI) / 12)} 0)`}
+          transform={`rotate(${i * 2.5}) translate(${orbitOffset(i)} 0)`}
           stroke="url(#ribbon)"
           opacity=".64"
           fill="none"

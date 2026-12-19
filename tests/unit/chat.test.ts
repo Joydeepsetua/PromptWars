@@ -124,7 +124,15 @@ it("validates requests and provider results at the chat route", async () => {
       .mockResolvedValueOnce({ text: JSON.stringify(result) })
       .mockResolvedValueOnce({ text: "{}" });
     expect(await (await send(input)).json()).toEqual(result);
-    expect((await send(input)).status).toBe(502);
+    const invalid = await send(input);
+    expect(invalid.status).toBe(502);
+    expect(await invalid.json()).toEqual({ error: "unverified" });
+    generateContent.mockRejectedValueOnce({ status: 429 });
+    expect((await send(input)).status).toBe(429);
+    generateContent.mockRejectedValueOnce(new Error("private details"));
+    const unavailable = await send(input);
+    expect(unavailable.status).toBe(502);
+    expect(await unavailable.json()).toEqual({ error: "Analysis unavailable" });
   } finally {
     vi.unstubAllEnvs();
   }

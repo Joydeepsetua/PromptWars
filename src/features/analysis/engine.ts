@@ -6,6 +6,30 @@ export const months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(
 export type Dataset = { entries: Entry[]; sources: Source[] };
 export type Point = { month: string; rows: Entry[]; value: number | null };
 export type Series = { label: string; unit: string; points: Point[] };
+
+// Compare movement as a fraction of each chart's vertical scale, so currency
+// amounts don't automatically outrank hours or counts. Series 0 is All records.
+export function defaultTimelineIndex(series: Series[]) {
+  let best = 0;
+  let bestScore = 0;
+  for (let i = 1; i < series.length; i++) {
+    const values = series[i].points
+      .map((p) => p.value)
+      .filter((v) => v !== null);
+    const scale = Math.max(0, ...values) - Math.min(0, ...values);
+    if (!scale || values.length < 2) continue;
+    let score = 0;
+    for (let j = 1; j < values.length; j++) {
+      score += Math.abs(values[j] - values[j - 1]) / scale;
+    }
+    if (score > bestScore) {
+      best = i;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
 export type Finding = {
   id: string;
   title: string;

@@ -7,7 +7,7 @@ import { suggest, normalize } from "@/features/ingestion/model";
 import { jsonGrid } from "@/features/ingestion/parse";
 
 vi.mock("@/lib/storage/workspaces", () => ({
-  conversations: { list: vi.fn(), decide: vi.fn() },
+  conversations: { list: vi.fn(), decide: vi.fn(), append: vi.fn() },
 }));
 vi.mock("dexie", () => ({
   liveQuery: (read: () => unknown) => ({
@@ -99,3 +99,86 @@ it.each(["accepted", "rejected"] as const)(
     }
   },
 );
+
+it("answers an undated upload only after approving a matched excerpt", async () => {
+  const grid = jsonGrid(
+    '[{"Text":"Atlas launched in Delhi on 17 June."},{"Text":"Private unrelated note"}]',
+  );
+  const settings = suggest(grid.headers, "document.json");
+  const entries = normalize(grid, settings, 2025).records.map((r, i) => ({
+    ...r,
+    workspaceId: "w",
+    sourceId: "s",
+    id: String(i),
+    fingerprint: "f",
+  }));
+  const analysis = analyse(
+    {
+      entries,
+      sources: [
+        {
+          workspaceId: "w",
+          demo: false,
+          id: "s",
+          name: "secret.txt",
+          settings,
+          count: 2,
+          digest: "d",
+          createdAt: 1,
+        },
+      ],
+    },
+    false,
+  );
+  vi.mocked(conversations.list).mockReturnValue(
+    [] as unknown as ReturnType<typeof conversations.list>,
+  );
+  const fetch = vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      months: [],
+      references: [1],
+      answer: "Atlas launched in Delhi on 17 June.",
+      limitation: "Year unknown.",
+      change: "",
+      insufficient: false,
+    }),
+  });
+  vi.stubGlobal("fetch", fetch);
+  try {
+    render(
+      <Assistant
+        analysis={analysis}
+        inspect={vi.fn()}
+        target={null}
+        onTarget={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Your question"), {
+      target: { value: "When did Atlas launch?" },
+    });
+    const send = screen.getByRole("button", {
+      name: "Send question to Gemini",
+    }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText(/Include the summary/));
+    fireEvent.keyDown(screen.getByLabelText("Your question"), {
+      key: "Enter",
+      shiftKey: true,
+    });
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByLabelText("Your question"), { key: "Enter" });
+    const body = fetch.mock.calls[0][1].body;
+    expect(body).toContain("17 June");
+    expect(body).not.toMatch(/secret.txt|unrelated/);
+    await screen.findByRole("button", { name: "Send question to Gemini" });
+    expect(conversations.append).toHaveBeenCalledWith(
+      expect.objectContaining({ recordIds: ["0"] }),
+    );
+  } finally {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  }
+});

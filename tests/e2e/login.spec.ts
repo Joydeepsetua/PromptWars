@@ -1,0 +1,33 @@
+import { test, expect } from "@playwright/test";
+
+test("demo credentials, invalid login and sign out", async ({ page }) => {
+  await page.goto("/");
+  const login = page.getByRole("banner").getByRole("button", { name: "Log in" });
+  const create = page.getByRole("button", { name: "New workspace" });
+  await expect(login).toBeVisible();
+  await expect(create).toHaveCount(0);
+  await expect(page.getByText("Your workspaces")).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("button", { name: "Log in" })).toBeVisible();
+  await login.click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByText("demo@yearly.app")).toBeVisible();
+  await expect(page.getByText("Yearly2026")).toBeVisible();
+  await page.getByLabel("Email").fill("demo@yearly.app");
+  await page.getByLabel("Password").fill("incorrect");
+  const submit = page.getByRole("button", { name: "Sign in" });
+  await submit.click();
+  await expect(page.getByRole("alert").filter({ hasText: "demo email" })).toBeVisible();
+  await page.getByLabel("Password").fill("Yearly2026");
+  await submit.click();
+  await expect(page).toHaveURL("/");
+  await create.click();
+  await page.getByLabel("Workspace name").fill("Hidden studio");
+  await page.getByRole("button", { name: "Create workspace" }).click();
+  await expect(page.getByRole("heading", { name: "Hidden studio" })).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(login).toBeVisible();
+  await expect(page.getByText("Hidden studio")).toHaveCount(0);
+  await page.reload();
+  await expect(login).toBeVisible();
+  await expect(page.getByText("Hidden studio")).toHaveCount(0);
+});

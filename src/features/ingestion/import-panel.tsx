@@ -1,3 +1,4 @@
+import { WorkspaceLink } from "../workspace/navigation";
 import { sampleProjects } from "./sample";
 import { useState, useEffect, useRef } from "react";
 import { liveQuery } from "dexie";
@@ -169,6 +170,14 @@ export function ImportPanel({ workspace }: { workspace: Workspace }) {
           {sources?.reduce((n, s) => n + s.count, 0) ?? 0} saved records
         </span>
       </div>
+      {!!sources?.length && !queue.length && (
+        <WorkspaceLink
+          section="overview"
+          className="inline-block text-primary mb-3 hover:underline"
+        >
+          View overview →
+        </WorkspaceLink>
+      )}
       <div role="status" className="break-all">
         {message}
       </div>
